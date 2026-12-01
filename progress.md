@@ -37,6 +37,7 @@ Odds calculator, practice table vs 1–8 computers with measured strength, study
 - Design: no page scroll; phone bottom tabs, laptop uses width; labels 1–3 words; "?" explains WHY; red→green for good/bad numbers. $0.
 
 ## Traps
+- 2026-12-01: My stats tabs carry `data-tab` too; `js/profile.js` now stops that tap from reaching the page's tab handler (it blanked the screen). Keep it when re-copying the kit.
 - **Kits re-copied 2026-10-28 (wave 3 sweep):** game-coach 1.2.0 (first-visit offer `place:"auto"` + `avoid: [".setup-start"]`) and game-pwa 1.4.0; coach/app/pwa ?v=15, data-version 15 (other files still ?v=14). Copies stay byte-identical to `../_coach` / `../_pwa`.
 - **online.js cache stamp (2026-10-27):** every import of `js/online.js` uses `?v=a3d0418b`, the `_online` content stamp. After a re-copy: put the new stamp from `node ../_online/tools/stamp.mjs` there, bump the importing file's `?v=` (and pwa.js `data-version`), then `node ../_online/tools/stamp.mjs --check .` must say OK.
 - `fill:` in phone-view doesn't fire on number inputs; real typing works (checked by hand). Use `--eval` to set values.

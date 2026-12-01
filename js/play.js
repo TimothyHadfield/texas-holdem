@@ -63,6 +63,7 @@
       else if (!G.startStacks.length) G.startStacks = s.seats.map((p) => p.stack);
       G.state = s; hintText = "";
       render();
+      if (s.over && s.winner >= 0 && !G.toldWin) { const g = G; G.toldWin = true; setTimeout(() => G === g && showResults(), 4500); }
       return;
     }
     if (G && G.online) { G = solo; solo = null; seen = new Set(); }
@@ -228,7 +229,8 @@
     render();
     schedule();
     const s = G && G.state;
-    if (s && s.cfg.format === "tourney" && s.seats[0].out && G.toldOut) offerOut(); // the "You finished" sheet a quick Replay tap skipped
+    if (s && s.cfg.format === "tourney" && s.seats[0].out && G.toldOut) offerOut();
+    else if (s && s.over && s.winner === 0 && G.toldWin) showResults(); // the "You finished" sheet a quick Replay tap skipped
   }
   /** What happened at replay step i, in words. */
   function replayLine() {
@@ -256,9 +258,11 @@
       // the last hand stays on the table a few seconds before the sheet: the ending is a moment, not a cut (2026-11-25)
       const sp = UI.Store.data.settings.speed, outMs = sp === "fast" ? 2300 : sp === "slow" ? 6000 : 4500;
       if (s.cfg.format === "tourney" && s.seats[0].out && !G.toldOut) { G.toldOut = true; save(); setTimeout(() => my === gen && offerOut(), outMs); }
+      if (s.over && s.winner === 0 && !G.toldWin) { G.toldWin = true; save(); setTimeout(() => my === gen && showResults(), outMs); }
       if (UI.Store.data.settings.autoNext && !s.over && s.seats[0].stack > 0) timer = setTimeout(() => { if (my === gen) dealNext(); }, 2600);
       return;
     }
+    G.toldWin = false; // Undo took the winning hand back
     if (s.toAct < 0) return;
     const seat = s.seats[s.toAct];
     if (seat.kind === "bot") {
@@ -1141,7 +1145,13 @@
     }
     G.recorded = true;
     setState(s);
-    if (!s.over || s.winner < 0) return;
+    showResults();
+  }
+
+  /** The end sheet: who won and everyone's place. */
+  function showResults() {
+    const s = S();
+    if (!s || !s.over || s.winner < 0) return;
     const order = s.seats.slice().sort((a, b) => a.place - b.place);
     Sheet.open(`<h3>${esc(s.seats[s.winner].name)} won</h3>${order.map((p) => `<p>${ordinal(p.place)} · ${esc(p.name)}${p.level ? ` <span class="muted">(${p.level})</span>` : ""}</p>`).join("")}<div class="row"><button class="btn primary" data-close>OK</button></div>`);
   }

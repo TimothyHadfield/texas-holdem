@@ -2,6 +2,7 @@
 
 ## START HERE
 Read order: this file → `CLAUDE.md` → `docs/rules-check.md` → `docs/ideas.md` → `chat.md`.
+2026-12-01 (v1.6.3): winning a tournament now opens the same end sheet as losing one (`showResults()`), also online after the last hand; test in `tests/quit.test.mjs` (failed on the old build). Online version NOT played in two browsers.
 Last updated: 2026-11-27 (v1.6.2 fit pass: see Status row "Fit pass"). Before that 2026-10-28 (v1.6.0, wave 3, live at 124e023: game types Short deck / Pineapple / Crazy Pineapple / Omaha on a "Type" row of the setup (off by default; online stays Hold'em); setup fits 320x568 and 568x320 without scrolling; waiting band shows who acts + pot + call price; Settings "Tournament blinds" 5/10/20 hands; Rules → "Game types" + "Videos" (5 YouTube links, oembed-checked). Earlier, v1.5.1 follow-up: leaving a table early counts as a loss in My stats: a cash game under 10 hands or a tournament you're still in (`recordSession` → `quitRecord`, result `extra.quit`); 10+ hand cash sessions still count their real result; nothing counts before the first hand ends, and the guided game never counts (it used to after 10 hands). Toast "Game left early: counted as a loss" (wording not Tim's). `tests/quit.test.mjs` (WebKit 393, in `npm test`, seen failing on v1.5.0); build 11. Before that: improvement pass, v1.5.0).
 Live: https://timothyhadfield.github.io/texas-holdem/ · Repo: https://github.com/TimothyHadfield/texas-holdem
 

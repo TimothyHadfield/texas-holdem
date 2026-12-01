@@ -73,6 +73,28 @@ try {
   await leave();
   s = await stats();
   check(s.games === 1 && s.losses === 1, "leaving the guided game is not counted (" + s.games + " games, " + s.losses + " lost)");
+
+  // you win a tournament: the end sheet (who won, every place) opens by itself after the last hand
+  await page.evaluate(() => {
+    const players = ["You", "Ada", "Ben"].map((n, i) => ({ name: n, kind: i ? "bot" : "human", level: i ? "easy" : null }));
+    for (let seed = 1; seed < 500; seed++) {
+      let s = Engine.newGame({ format: "tourney", seed }, players);
+      s.seats[1].stack = s.seats[2].stack = 30; s.seats[0].stack = 5940;
+      s = Engine.apply(s, { type: "deal" });
+      let before = null;
+      for (let k = 0; k < 40 && s.street !== "done"; k++) { before = s; const L = Engine.legal(s); s = Engine.apply(s, s.toAct === 0 ? { type: "allin" } : { type: L.canCheck ? "check" : "call" }); }
+      if (!s.over || s.winner !== 0) continue;
+      UI.Store.data.game = { state: s, decisions: [], startStacks: [5940, 30, 30], recorded: true, hands: 5 };
+      UI.Store.save(); return;
+    }
+    throw new Error("no winning seed");
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.PlayTab && PlayTab.state() && PlayTab.state().over);
+  await page.waitForTimeout(3200);
+  const endText = await page.evaluate(() => { const sh = document.getElementById("sheet"); return sh.hidden ? "" : sh.innerText.replace(/\s+/g, " "); });
+  check(/You won/.test(endText) && /1st · You/.test(endText) && /2nd · Ada/.test(endText), "winning a tournament opens the end sheet: " + (endText || "nothing"));
+  if (process.env.FIT_SHOTS) await page.screenshot({ path: join(process.env.FIT_SHOTS, "won.png") });
   check(!errs.length, "no page errors " + errs.join(" | "));
   await ctx.close();
 } finally {

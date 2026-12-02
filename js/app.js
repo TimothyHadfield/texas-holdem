@@ -2,15 +2,17 @@
 (function (root) {
   "use strict";
   const { UI } = root;
-  const VERSION = "1.6.3 (2026-12-01)";
+  const VERSION = "1.6.4 (2026-12-01)";
   const TITLES = { odds: "Odds", study: "Study", play: "Hold'em", home: "Home game", settings: "Settings" };
 
   // Measured strengths (tools/measure.js) — shown behind the "How strong?" ?
   const STRENGTH = root.STRENGTH || null;
   // tools/measure.js, 2026-10-19. Ring = 6 seats, 2 of each level; numbers are big blinds won per 100 hands.
+  // No limit / pot limit re-measured 2026-12-01 for the new Hard (measure.js 12000 hands; Hard vs Medium =
+  // tests/arena.js hu, 2000 duplicate deals). Fixed limit Hard is unchanged.
   const ROWS = [
-    ["No limit", -374, 163, 211, "+52"],
-    ["Pot limit", -407, 152, 255, "+54"],
+    ["No limit", -542, 137, 406, "+181"],
+    ["Pot limit", -528, 131, 397, "+181"],
     ["Fixed limit", -55, 29, 26, "−5"],
   ];
   const col = (n) => `<b style="color:${UI.scale(n, -250, 250)}">${n > 0 ? "+" : ""}${n}</b>`;

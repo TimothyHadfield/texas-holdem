@@ -11,10 +11,11 @@
   // Elo of each level from heads-up tournaments (tools/sng.js, 50 BB, no limit, duplicate seats, 2026-10-27):
   // Medium beats Easy 68.8% (+137), Hard beats Medium 63.7% (+98). Easy anchored at 1200;
   // difference = 400·log10(p / (1 − p)), rounded.
+  // 2026-12-01: the new Hard (range reading, tests/arena.js sng, 1200 tournaments) beats the old Hard 62.7% (+90).
   const LEVELS = [
     { id: "easy", name: "Easy", rating: 1200 },
     { id: "medium", name: "Medium", rating: 1340 },
-    { id: "hard", name: "Hard", rating: 1440 },
+    { id: "hard", name: "Hard", rating: 1530 },
   ];
   const RANK = { easy: 0, medium: 1, hard: 2 };
   const won = (c) => !!(c.last && c.last.won);

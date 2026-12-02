@@ -64,3 +64,9 @@
 - **Built:** CSS sizes (phone stacks/bets/pot >= 12 px, tags 10.5, names 7+ letters, laptop full names, slider and sideways presets >= 36 px, SE raise amount no longer cut) + play.js `keepOnScreen` (measures cards where they land, amounts weighted as text, shorter bet chips at a full phone table).
 - **Verified:** new `tests/fit-ui.mjs` (WebKit, 5 sizes, crowded 9-player river + 4-player preflop): 10 FAIL on v1.6.1, all pass now; `npm test` green; pwa-check 18/18. Shots in `C:/Users/timha/AppData/Local/Temp/claude/wt/texas-holdem-fit-shots/{before,after}`.
 - **Open:** showdown / Omaha / online not re-shot (progress.md NOT verified).
+
+## 2026-12-01 — stronger Hard computer (project lead, v1.6.4)
+- **Asked (Tim, via manager):** make the computers "very very good" on the way to "basically perfect".
+- **Built:** `hardHoldem` in bots.js (NL/PL Hold'em only): opponent ranges over 1326 combos re-weighted by calibrated reads (`js/reads.js`, `tools/calibrate.js`), equity vs ranges, heads-up push/fold tables (`js/ranges.js`, `tools/build-ranges.js`). Arena with duplicate deals + all-in luck removal (`tests/arena.js`, frozen old Hard `tests/baseline-ai.js`, sparring bots), fairness test `tests/fair.test.js`. Strength table + Hard rating (1530) re-measured.
+- **Verified:** vs old Hard HU NL +49 ±23, PL +55 ±23, 6 seats +18 ±11 bb/100, tournaments 62.7%; npm test green (fair seen failing with a cheating wrapper); WebKit 4 hands vs 5 Hard at 393/1440, 0 errors. Details `docs/ai-strength.md`.
+- **Open:** 65% tournament target not reached; next step = CFR blueprint + river re-solve (doc section 5).

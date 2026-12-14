@@ -60,7 +60,19 @@
     return { mode, level: mode === "computer" ? level : null, won: w, draw, score: g.format === "tourney" ? g.place : Math.round(g.netBB || 0), daily: !!g.daily, extra };
   }
 
-  const api = { LEVELS, RANK, achievements, dailySetup, result };
+  /** Names for the Stats tab (the game log, kit 2.0). */
+  const LOG = { scoreName: "Big blinds won (cash)", roundsName: "Hands", note: "No undo, hints or win %. Quitting is a loss.",
+    x: { place: { name: "Finishing place", dp: 1 }, hw: { name: "Hands won", pct: true }, vp: { name: "Hands you put chips in", pct: true }, pf: { name: "Hands raised before the flop", pct: true }, sd: { name: "Showdowns won", pct: true }, pot: { name: "Biggest pot won (BB)" }, buy: { name: "Buy-ins", dp: 1 } } };
+  const GAME = { holdem: "Hold'em", short: "Short deck", pineapple: "Pineapple", crazy: "Crazy Pineapple", omaha: "Omaha" };
+  const variant = (cfg) => (GAME[cfg.game || "holdem"] || cfg.game) + (cfg.format === "tourney" ? " tournament" : " cash") + ({ pl: ", pot limit", fl: ", limit" }[cfg.betting] || "");
+  /** One game's numbers. s = the table with you at seat 0, g = { hands, t: { hw, vp, pf, sd, sw }, bigPot } */
+  function details(s, g) {
+    const me = s.seats[0], t = (g && g.t) || {}, n = (g && g.hands) || 0, cash = s.cfg.format === "cash", of = (a, b) => (b ? (a || 0) / b : null);
+    return { score: cash ? Math.round((me.stack - s.cfg.startStack * (me.buyIns || 1) - (me.topup || 0)) / s.cfg.bb) : null, rounds: n || null, players: s.seats.length, variant: variant(s.cfg),
+      x: { place: !cash ? (s.over && s.winner === 0 ? 1 : me.out ? me.place : null) : null, hw: of(t.hw, g && g.t ? n : 0), vp: of(t.vp, g && g.t ? n : 0), pf: of(t.pf, g && g.t ? n : 0), sd: of(t.sw, t.sd), pot: g && g.bigPot ? g.bigPot : null, buy: cash ? me.buyIns || 1 : null } };
+  }
+
+  const api = { LOG, variant, details, LEVELS, RANK, achievements, dailySetup, result };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HoldemProfile = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   const { UI } = root;
-  const VERSION = "1.6.4 (2026-12-01)";
+  const VERSION = "1.7.0 (2026-12-14)";
   const TITLES = { odds: "Odds", study: "Study", play: "Hold'em", home: "Home game", settings: "Settings" };
 
   // Measured strengths (tools/measure.js) — shown behind the "How strong?" ?
@@ -169,7 +169,7 @@
   if (root.Profile && root.HoldemProfile) {
     root.Profile.init({
       game: "holdem", levels: root.HoldemProfile.LEVELS, achievements: root.HoldemProfile.achievements,
-      modes: { help: { name: "Computers, with help" }, online: { hide: true } },
+      modes: { help: { name: "Computers, with help" }, online: { name: "Online" } }, log: root.HoldemProfile.LOG,
       daily: { title: "Daily game", onPlay: () => root.PlayTab.startDaily() },
       onChange: (what) => { if ((what === "me" || what === "import") && UI.Store.data.tab === "play" && !UI.Store.data.game) root.PlayTab.render(); },
     });

@@ -49,6 +49,51 @@
     if (root.OnlinePlay) root.OnlinePlay.resume();
   }
 
+  // ================================================================ the game log (shared kit js/profile.js)
+  const PF = () => (root.HoldemProfile && root.Profile) || null;
+  const slotNow = () => (G && G.online ? "online" : "g");
+  const isChal = () => !!PF() && PF().isChallenge(slotNow());
+  const chalOpen = (slot) => { const o = PF() && PF().openGame(slot || slotNow()); return !!(o && o.c); };
+  /** The log follows the table: opens the record, or carries it on after a reload (repeats are ignored). */
+  function logSync() {
+    const P = PF(); if (!P) return;
+    let room = null; try { room = localStorage.getItem("online.holdem"); } catch (e) { /* blocked */ }
+    if (!room && !(root.OnlinePlay && root.OnlinePlay.active())) P.settle(false, "online");
+    const s = G && G.state;
+    if (G && G.online) {
+      const sn = root.OnlinePlay.snap;
+      if (!s || !sn || sn.mySeat < 0) return;
+      if (s.cfg.format === "tourney" && (s.seats[0].out || s.over)) { onlineResult(); return; }
+      P.begin({ slot: "online", key: sn.code, mode: "online", players: s.seats.length, variant: root.HoldemProfile.variant(s.cfg), opp: s.seats.filter((p) => p.kind === "bot").map((p) => p.level || "hard") });
+      return;
+    }
+    if (solo) return; // your own table is only parked
+    if (!s || G.tutorial) { P.settle(false); return; }
+    if (G.profiled) return;
+    const lv = s.seats.filter((p) => p.kind === "bot").map((p) => p.level);
+    P.begin({ key: s.cfg.seed, mode: "computer", level: root.HoldemProfile.result({ levels: lv, format: s.cfg.format }).level, players: s.seats.length, variant: root.HoldemProfile.variant(s.cfg), opp: lv, daily: !!G.daily, challenge: G.fresh ? undefined : false });
+  }
+  /** Online: a tournament ends with your place, a cash table with your chips once 10 hands are in. */
+  function onlineResult(closed) {
+    const P = PF(), s = G && G.online && G.state;
+    if (!P || !s || !P.openGame("online")) return;
+    const d = Object.assign(root.HoldemProfile.details(s, { hands: s.hand }), { slot: "online" }), me = s.seats[0];
+    if (s.cfg.format === "tourney") {
+      if (me.out || s.over) P.recordResult({ mode: "online", won: s.over ? s.winner === 0 : me.place === 1, log: d }); else if (closed) P.cancel("online"); else P.abandon("online");
+    } else if (s.hand >= 10) P.recordResult({ mode: "online", won: d.score > 0, draw: d.score === 0, log: d });
+    else if (closed) P.cancel("online"); else P.abandon("online");
+  }
+  /** Would leaving now be quitting? (a cash table is a finished session after 10 hands) */
+  const quitting = () => { const s = G && G.state; return !!s && (s.cfg.format === "cash" ? (G.online ? s.hand : G.hands || 0) < 10 : !(s.over || s.seats[0].out)); };
+  /** A challenge game says what quitting costs, then carries on with what you asked for. */
+  let asking = false; // the sheet keeps its old listeners, so one tap can arrive twice
+  function orStay(then) {
+    if (asking) return;
+    if (!(chalOpen() && quitting())) { then(); return; }
+    asking = true;
+    PF().confirmQuit(slotNow()).then((y) => { asking = false; if (y) then(); });
+  }
+
   const S = () => (replay ? replay.states[replay.i] : G.state);
   const save = () => { if (G && G.online) return; UI.Store.data.game = G; UI.Store.save(); };
 
@@ -88,6 +133,7 @@
       <div class="field f-chips"><span class="label">Chips</span>${seg("stack", [[50, "50 BB"], [100, "100 BB"], [200, "200 BB"]])}</div>
       <div class="field f-ante"><span class="label">Antes</span>${seg("ante", [["none", "None"], ["each", "Everyone"], ["bb", "Big blind"]])}</div>
       <p class="muted setup-note" style="margin:0;font-size:13px">${formatNote(st)}</p>
+      ${PF() ? PF().challengeHTML() : ""}
       <button class="btn primary setup-start" data-start>Deal me in</button>
       <div class="setup-more">${root.OnlinePlay ? `<button class="btn" data-online>Play with friends</button>` : ""}${root.Profile ? `<button class="btn" data-daily>Daily game</button>` : ""}</div>
     </div>`;
@@ -120,7 +166,7 @@
       ante: st.ante === "none" ? 0 : st.ante === "bb" ? 20 : 2, anteType: st.ante === "bb" ? "bb" : "each",
       levelHands: st.levelHands || blindHands(), anteFromLevel: st.ante === "none" ? 99 : 1,
     };
-    G = { state: E.newGame(cfg, players), decisions: [], startStacks: [], handLog: null, done: false, hands: 0, bigPot: 0, best: 0, helped: !!st.tutorial, tutorial: !!st.tutorial, daily: st.daily || null };
+    G = { state: E.newGame(cfg, players), decisions: [], startStacks: [], handLog: null, done: false, hands: 0, bigPot: 0, best: 0, helped: !!st.tutorial, tutorial: !!st.tutorial, daily: st.daily || null, fresh: true, t: { hw: 0, vp: 0, pf: 0, sd: 0, sw: 0 } };
     seen = new Set();
     replay = null;
     dealNext();
@@ -173,7 +219,7 @@
   const preOk = () => !!(G && G.pre && G.state && G.pre.hand + (G.state.street === "done" ? 1 : 0) === G.state.hand && G.pre.cfg.seed === G.state.cfg.seed);
   /** Log index of your last move this hand that Undo can take back, or -1. */
   function undoIndex() {
-    if (!G || G.online || !preOk() || replay) return -1;
+    if (!G || G.online || !preOk() || replay || isChal()) return -1;
     const s = G.state;
     if (s.over || s.seats[0].out || G.profiled) return -1;
     if (s.street !== "done" && s.toAct !== 0) return -1; // only when it's your move again, or the hand is over
@@ -195,7 +241,7 @@
       if (j >= 0) { const st = UI.Store.data.stats; st.hands = Math.max(0, st.hands - 1); st.net -= h[j].net; h.splice(j, 1); }
       G.recorded = false;
       G.hands = Math.max(0, (G.hands || 1) - 1);
-      if (G.preStats) { G.bigPot = G.preStats.bigPot; G.best = G.preStats.best; } // this hand's big pot / best hand no longer happened
+      if (G.preStats) { G.bigPot = G.preStats.bigPot; G.best = G.preStats.best; if (G.preStats.t) G.t = G.preStats.t; } // this hand's big pot / best hand no longer happened
     }
     G.decisions = G.decisions.slice(0, s.log.slice(0, k).filter((e) => e.seat === 0 && ACTS.has(e.type)).length);
     G.helped = true;
@@ -331,8 +377,15 @@
     st.hands++; st.net += rec.net;
     // for My stats: hands this game, biggest pot you won (in big blinds), best hand you won with
     G.hands = (G.hands || 0) + 1;
-    G.preStats = { bigPot: G.bigPot || 0, best: G.best || 0 }; // Undo puts these back
+    G.preStats = { bigPot: G.bigPot || 0, best: G.best || 0, t: G.t && Object.assign({}, G.t) }; // Undo puts these back
     const mine = wonBy(s, 0);
+    if (G.t) {
+      const pre = G.decisions.filter((d) => d.street === "preflop").map((d) => d.type), show = s.result && !s.result.byFold && !s.seats[0].folded && s.seats[0].hole.length;
+      if (mine > 0) G.t.hw++;
+      if (pre.some((a) => a === "call" || a === "raise" || a === "bet")) G.t.vp++;
+      if (pre.some((a) => a === "raise" || a === "bet")) G.t.pf++;
+      if (show) { G.t.sd++; if (mine > 0) G.t.sw++; }
+    }
     if (mine > 0) {
       G.bigPot = Math.max(G.bigPot || 0, Math.round(mine / s.bb));
       if (!s.result.byFold && s.result.scores[0] !== undefined) G.best = Math.max(G.best || 0, P.stdCategory(s.result.scores[0], gameOf(s)));
@@ -351,6 +404,7 @@
       format: s.cfg.format, levels: s.seats.filter((p) => p.kind === "bot").map((p) => p.level), players: s.seats.length,
       bigPot: G.bigPot || 0, best: G.best || 0, helped: !!G.helped, daily: !!G.daily,
     }, g));
+    r.log = Object.assign(HP.details(s, G), g.quit ? { abort: true } : {});
     try { PR.recordResult(G.daily ? Object.assign(r, { date: G.daily }) : r); } catch (e) { /* the kit never throws; belt and braces */ }
     save();
   }
@@ -366,6 +420,7 @@
    *  game under 10 hands, a tournament you're still in) counts as a loss, so a bad game can't be dropped; a table
    *  left before the first hand is over doesn't count. The guided game never counts. */
   function recordSession() {
+    if (G && !G.online && !G.profiled && !G.tutorial && !(G.hands || 0) && PF()) PF().abandon(); // no hand played out
     if (!G || G.online || G.profiled || !G.state || G.tutorial || !(G.hands || 0)) return;
     const s = G.state;
     if (s.cfg.format === "cash") {
@@ -415,6 +470,7 @@
   }
 
   function render() {
+    logSync();
     if (!G || !G.state) {
       if (onlineScreen === "start") root.OnlinePlay.renderStart(el);
       else if (onlineScreen) root.OnlinePlay.renderLobby(el, onlineScreen);
@@ -853,7 +909,8 @@
   function renderHud() {
     const hud = el.querySelector("#hud");
     const s = S();
-    const set = UI.Store.data.settings;
+    const chal = isChal();
+    const set = chal ? Object.assign({}, UI.Store.data.settings, { overlay: false, hints: false, undo: false }) : UI.Store.data.settings;
     const me = s.seats[0];
     const L = s.toAct === 0 ? E.legal(s) : null;
     const need = L && L.toCall > 0 ? L.callAmount / (L.pot + L.callAmount) : null;
@@ -884,12 +941,12 @@
     hud.innerHTML = html;
     const side = el.querySelector("#sideOdds");
     if (side) {
-      const r = me.hole.length && !me.folded && s.street !== "done" ? heroEquity(s) : null;
+      const r = !chal && me.hole.length && !me.folded && s.street !== "done" ? heroEquity(s) : null;
       const o = gameOf(s) === "holdem" && me.hole.length === 2 && (s.board.length === 3 || s.board.length === 4) && !me.folded && s.street !== "done" ? P.outs(me.hole, s.board) : null;
       side.innerHTML = r ? `<div class="bignum" style="font-size:44px;color:${scale(r.equity, 0.1, 0.7)}">${(r.equity * 100).toFixed(1)}<small>% win</small></div>
         <div class="subnums"><span>Tie <b>${pct(r.tie)}</b></span>${need !== null ? `<span>Need <b>${pct(need, 0)}</b></span>` : ""}<span><b>${esc(name)}</b></span></div>
         ${o && o.cards.length ? `<div class="outs-line" style="margin-top:6px">Outs <b>${o.cards.length}</b> · ${Object.entries(o.byKind).map(([k, v]) => esc(k) + " " + v.length).join(" · ")}</div>` : ""}
-        ${hintText ? `<div class="hint-pop" style="margin-top:8px">${hintText}</div>` : ""}` : `<div class="muted">${me.folded ? "You folded" : s.street === "done" ? "Hand over" : "—"}</div>`;
+        ${hintText ? `<div class="hint-pop" style="margin-top:8px">${hintText}</div>` : ""}` : `<div class="muted">${me.folded ? "You folded" : s.street === "done" ? "Hand over" : esc(name) || "—"}</div>`;
     }
   }
   const fmtSigned = (n) => `<b class="${n > 0 ? "good" : n < 0 ? "bad" : ""}">${n > 0 ? "+" : ""}${fmt(n)}</b>`;
@@ -972,7 +1029,7 @@
     const s = S();
     const fmtName = { nl: "No limit", pl: "Pot limit", fl: "Limit" }[s.cfg.betting];
     const gName = gameInfo(gameOf(s))[2];
-    t.innerHTML = `<span class="ti">${G.online && root.OnlinePlay.snap ? `<b class="ocode-top">${esc(root.OnlinePlay.snap.code || "")}</b> · ` : ""}${gName ? esc(gName) + " · " : ""}${fmtName} · ${s.sb}/${s.bb}${s.ante ? " +" + s.ante : ""}${s.cfg.format === "tourney" ? " · Lv " + (s.level + 1) : ""}</span> <button class="btn small ghost" data-menu style="margin-left:6px;min-height:30px">Menu</button>`;
+    t.innerHTML = `${isChal() ? PF().markHTML(slotNow()) : ""}<span class="ti">${G.online && root.OnlinePlay.snap ? `<b class="ocode-top">${esc(root.OnlinePlay.snap.code || "")}</b> · ` : ""}${gName ? esc(gName) + " · " : ""}${fmtName} · ${s.sb}/${s.bb}${s.ante ? " +" + s.ante : ""}${s.cfg.format === "tourney" ? " · Lv " + (s.level + 1) : ""}</span> <button class="btn small ghost" data-menu style="margin-left:6px;min-height:30px">Menu</button>`;
   }
 
   // ================================================================ events
@@ -995,7 +1052,7 @@
     if (b.dataset.rp) { stepReplay(+b.dataset.rp); return; }
     if (b.dataset.rpclose !== undefined) { endReplay(); return; }
     if (b.dataset.next !== undefined) { dealNext(); return; }
-    if (b.dataset.newgame !== undefined) { newGame(); return; }
+    if (b.dataset.newgame !== undefined) { orStay(newGame); return; }
     if (b.dataset.rebuy !== undefined) { rebuyHero(); return; }
     if (b.dataset.study !== undefined) { root.App.go("study"); root.StudyTab.show(0); return; }
     if (b.dataset.hint !== undefined) {
@@ -1086,7 +1143,7 @@
       body.addEventListener("click", (e) => {
         const m = e.target.closest("[data-m]");
         if (!m) return;
-        if (m.dataset.m === "new") { Sheet.close(); newGame(); }
+        if (m.dataset.m === "new") { Sheet.close(); orStay(newGame); }
         if (m.dataset.m === "stats") { Sheet.close(); root.Profile.openPanel(); }
         if (m.dataset.m === "rules") { Sheet.close(); if (root.App.openRules) root.App.openRules(); }
         if (m.dataset.m === "topup") {
@@ -1184,8 +1241,7 @@
     Sheet.close();
     const d = HP.dailySetup(PR.daily.seed(day));
     root.App.go("play");
-    clearTimeout(timer); gen++;
-    startGame(Object.assign({ game: "holdem", levelHands: 10 }, d, { daily: day }));
+    orStay(() => { clearTimeout(timer); gen++; startGame(Object.assign({ game: "holdem", levelHands: 10 }, d, { daily: day })); });
   }
   /** The guided first game: you and one Easy computer, a stacked first hand (js/coach-holdem.js). */
   function startTutorial() {
@@ -1194,12 +1250,11 @@
     if (!HC) return;
     Sheet.close();
     root.App.go("play");
-    clearTimeout(timer); gen++;
-    startGame({ levels: ["easy"], seed: HC.SEED, game: "holdem", levelHands: 10, betting: "nl", format: "cash", stack: 100, ante: "none", tutorial: true });
+    orStay(() => { clearTimeout(timer); gen++; startGame({ levels: ["easy"], seed: HC.SEED, game: "holdem", levelHands: 10, betting: "nl", format: "cash", stack: 100, ante: "none", tutorial: true }); });
   }
 
   root.PlayTab = { formatNote,
-    init, render: () => { render(); }, newGame, setOnline, sync, startDaily, startTutorial,
+    init, render: () => { render(); }, newGame, setOnline, onlineResult, challengeAtStake: () => !!(G && G.online) && chalOpen("online") && quitting(), sync, startDaily, startTutorial,
     state: () => (G && !G.online && !replay ? G.state : null),
     isTutorial: () => { const g = G || UI.Store.data.game; return !!(g && g.tutorial && !g.online); },
     busy: () => !!replay || !!(G && G.state && !G.online && G.state.street !== "done" && G.state.street !== "idle"),

@@ -38,6 +38,7 @@
       return;
     }
     if (s.status === "closed" || s.status === "left" || s.status === "none") {
+      if (s.status === "closed") root.PlayTab.onlineResult(true); // the host ended it: not your loss
       root.PlayTab.setOnline(null);
       if (s.status === "closed") UI.toast("The table was closed");
       return;
@@ -63,6 +64,7 @@
     el.innerHTML = `<div class="setup scroll online">
       <h2>Play with friends ${UI.qm("online")}</h2>
       <label class="field"><span class="label">Your name</span><input type="text" maxlength="20" data-oname value="${esc(name())}" placeholder="Name" autocomplete="nickname"></label>
+      ${root.Profile && root.HoldemProfile ? root.Profile.challengeHTML() : ""}
       <div class="ocard">
         <div class="label">New table</div>
         <p class="muted">${st.opponents + 1} seats · ${fmtName} · ${st.format === "tourney" ? "Tournament" : "Cash"} · ${st.stack} BB. Empty seats become computers (${esc(st.level === "mixed" ? "hard" : st.level)}).</p>
@@ -139,12 +141,14 @@
   async function leave() {
     if (!room) { root.PlayTab.setOnline(null); return; }
     const host = snap && snap.isHost;
+    root.PlayTab.onlineResult();
     await (host && snap.status === "lobby" ? room.close() : room.leave());
     snap = null;
     root.PlayTab.setOnline(null);
   }
 
   function confirmLeave() {
+    if (root.PlayTab.challengeAtStake()) { root.Profile.confirmQuit("online").then((y) => { if (y) leave(); }); return; }
     Sheet.open(`<h3>Leave the table?</h3><p>${snap && snap.isHost ? "Another player takes over dealing; a computer takes your seat." : "A computer takes your seat."}</p>
       <div class="row"><button class="btn ghost" data-close>Stay</button><button class="btn danger" data-close data-oleave2>Leave</button></div>`, (body) => {
       body.querySelector("[data-oleave2]").addEventListener("click", leave);

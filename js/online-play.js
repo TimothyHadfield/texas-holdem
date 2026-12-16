@@ -9,7 +9,7 @@
   "use strict";
   const { UI, HoldemOnline: HO } = root;
   const { esc, Sheet } = UI;
-  const MODULE_URL = new URL("online.js?v=a3d0418b", document.currentScript ? document.currentScript.src : location.href).href;
+  const MODULE_URL = new URL("online.js?v=9e5f984d",document.currentScript ? document.currentScript.src : location.href).href;
   const RESUME_KEY = "online.holdem";
 
   let room = null;      // createOnline() result
@@ -120,7 +120,7 @@
     const nm = name();
     const code = joinCode.trim().toUpperCase();
     if (!nm) { UI.toast("Type your name first"); return; }
-    if (code.length !== 5) { UI.toast("The code has 5 letters"); return; }
+    if (!/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { UI.toast("Type the table code"); return; }
     busy = true; renderStart(el);
     try {
       await ensure();
@@ -175,7 +175,11 @@
     return false;
   }
 
-  UI.HELP.online = ["Play with friends", "One person creates a table and reads out the 5-letter code; everyone else joins with it on their own phone. Seats nobody takes are played by computers. The creator's phone deals, so keep it open; if it drops out, another player takes over within about a minute. Free, no sign-up."];
+  // "Find players" under Create table; it stays there across re-renders by itself. Only the module loads
+  // here: Firebase waits until the list opens or a table is made.
+  import(MODULE_URL).then((mod) => mod.findPlayers({ online: ensure, code: "[data-ocode]", join: "[data-ojoin]", create: "[data-ocreate]" })).catch(() => {});
+
+  UI.HELP.online = ["Play with friends", "One person creates a table and reads out the code; everyone else joins with it on their own phone. Seats nobody takes are played by computers. The creator's phone deals, so keep it open; if it drops out, another player takes over within about a minute. Free, no sign-up."];
 
   root.OnlinePlay = { renderStart, renderLobby, onClick, onInput, act, leave, confirmLeave, resume, active, get snap() { return snap; } };
 })(this);

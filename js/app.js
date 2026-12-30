@@ -122,7 +122,8 @@
   function openRules(open) {
     if (!root.COACH || !root.HoldemCoach) return;
     UI.Sheet.close();
-    root.COACH.rules(Object.assign(root.HoldemCoach.rules(), { open }));
+    // onClose + backStep (profile kit): the phone's Back closes the rules
+    root.COACH.rules(Object.assign(root.HoldemCoach.rules(), { open, onClose: root.Profile && root.Profile.backStep(() => root.COACH.closeRules()) }));
   }
   function startTutorial() {
     if (!tour) return;

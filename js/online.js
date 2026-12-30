@@ -314,7 +314,14 @@ export function createOnline({ game, gameId = game && game.id, config = FIREBASE
   const ownName = (s) => (s && (s.was || s.name)) || "";
   // A player's seat with this name: theirs, or a computer playing it for them.
   const ownsName = (s, nm) => !!s && (s.kind === "human" || isAuto(s)) && ownName(s) === nm;
+  // 2026-12-30: a rated game between friends never gets a computer in an away player's seat. Local to this
+  // page (no write): both players' pages set it, so it also holds after a host takeover.
+  let noTakeover = false;
+  // Codes 10-99 are used again and again; code + the room's creation time names one game for good.
+  const madeAt = () => (room ? tsMillis(room.createdAt) : 0);
+  const matchId = () => (madeAt() ? gameId + "_" + code + "_" + madeAt() : "");
   const timeoutMs = () => {
+    if (noTakeover) return 0;
     const o = room && room.options && room.options.turnTimeoutSec;
     return typeof o === "number" && o >= 0 ? o * 1000 : turnTimeoutMs;
   };
@@ -352,9 +359,9 @@ export function createOnline({ game, gameId = game && game.id, config = FIREBASE
     if (vw.over) status = "finished";
     else if (replay || (vw === progress && status === "finished")) status = "playing";
     // Friends no longer hear each other's heartbeats (quota): only the host's and their own.
-    const knows = (uid) => actingHost || uid === room.hostUid || uid === me;
+    const knows = (uid) => !uid || actingHost || uid === room.hostUid || uid === me;
     return {
-      mode: "online", code, status,
+      mode: "online", code, status, createdAt: madeAt(), matchId: matchId(),
       seats: room.seats.map((s) => ({ kind: s.kind, name: s.name, online: s.kind === "computer" || (s.kind === "human" && (uid0(s.uid) === me || (knows(s.uid) ? isOnline(s.uid) || (s.uid === room.hostUid && hostHere()) : true))), isHost: s.uid === room.hostUid && !!s.uid, open: !!s.open, auto: isAuto(s) })),
       mySeat: seat, isHost,
       hostAway: room.hostUid !== me && !hostHere(),
@@ -473,7 +480,8 @@ export function createOnline({ game, gameId = game && game.id, config = FIREBASE
     return fail(new Error("Couldn't make a room code. Try again."));
   }
 
-  async function joinRoom(c, name) {
+  /** made (optional): the room's createdAt from an invite link, so an old link never enters a new room with the same code. */
+  async function joinRoom(c, name, { made = 0 } = {}) {
     try { await ready(); } catch (e) { return fail(e); }
     c = String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (!c) return fail(new Error("Type the room code first."));
@@ -482,6 +490,7 @@ export function createOnline({ game, gameId = game && game.id, config = FIREBASE
     try { snap = await F.getDoc(P.room(c)); } catch (e) { return fail(e); }
     if (!snap.exists()) return fail(new Error("No room with that code."));
     const r = snap.data();
+    if (made && tsMillis(r.createdAt) !== made) return fail(new Error("That invite is for an old room."));
     code = c;
     // Our own login: straight back in (and back into our seat if a computer took it).
     if (r.uids.includes(me)) { backAt = Date.now(); await attach(c); return { ok: true, code: c, seat: r.seatUids.indexOf(me) }; }
@@ -896,7 +905,10 @@ export function createOnline({ game, gameId = game && game.id, config = FIREBASE
         let uids = room.uids.slice();
         if (j.leave) {
           const i = room.seatUids.indexOf(uid);
-          if (i >= 0) seats[i] = room.status === "lobby" ? { kind: "empty", name: "", uid: "" } : { kind: "computer", name: ownName(seats[i]) + " (computer)", uid: "" };
+          // The game is over: nobody plays the seat any more, so the result keeps the name of whoever finished it.
+          if (i >= 0) seats[i] = room.status === "lobby" ? { kind: "empty", name: "", uid: "" }
+            : room.status === "finished" ? Object.assign({}, seats[i], { uid: "" })
+            : { kind: "computer", name: ownName(seats[i]) + " (computer)", uid: "" };
           uids = uids.filter((u) => u !== uid);
         } else if (uids.includes(uid)) {
           // A member whose seat a computer is playing asks for it back.
@@ -1375,6 +1387,7 @@ export function createOnline({ game, gameId = game && game.id, config = FIREBASE
     room = null; mine = null; code = null; presence = {}; joinPending = false; askingHost = false; myHandV = -1;
     progress = null; shownV = -1; roomSeen = false; pendingActAt = 0; lastHandAt = 0; busySince = 0;
     syncErr = null; clearTimeout(retryTimer); retryTimer = null; clearTimeout(holdT); holdT = null;
+    noTakeover = false;
     boardSig = ""; boardAt = 0;
   }
 
@@ -1385,6 +1398,8 @@ export function createOnline({ game, gameId = game && game.id, config = FIREBASE
     /** Host: answer a seat request (see the "seatRequest" event / snap.seatRequests). */
     allowSeat: (uid) => answerSeat(uid, true),
     denySeat: (uid) => answerSeat(uid, false),
+    /** true = no computer takes an away player's seat in this room (a rated game); off again in the next room. */
+    noTakeover(on = true) { noTakeover = !!on; },
     view: snapshot,
     get uid() { return me; },
     get code() { return code; },
@@ -1561,6 +1576,40 @@ export function findPlayers({ online, code, join, create, after, onJoin, onCreat
   });
   mo.observe(pick(root) || doc.body, { childList: true, subtree: true });
   return () => { mo.disconnect(); closeSheet(); };
+}
+
+// ======================================================================
+// "INVITE" — a link that opens the game in this very room (2026-12-30)
+// ======================================================================
+/** The link for a room: <this game's page>?join=42&t=<createdAt, base 36>. "" until the server has dated the room. */
+export function inviteUrl(snap, page = globalThis.location && location.href) {
+  if (!snap || !snap.code || !snap.createdAt) return "";
+  const u = new URL(page);
+  u.hash = ""; u.search = "?join=" + snap.code + "&t=" + snap.createdAt.toString(36);
+  return u.href;
+}
+/** Was this page opened from an invite? { code, made } or null. Takes the two words out of the address, so a reload doesn't ask again. */
+export function readInvite() {
+  const u = new URL(location.href), code = (u.searchParams.get("join") || "").toUpperCase();
+  if (!u.searchParams.has("join")) return null;
+  const made = parseInt(u.searchParams.get("t") || "", 36) || 0;
+  u.searchParams.delete("join"); u.searchParams.delete("t");
+  history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+  return /^([1-9][0-9]|[A-Z0-9]{4,8})$/.test(code) && made ? { code, made } : null;
+}
+/** Tap handler for an Invite button: the phone's share sheet, else copy (the button says "Copied" for a moment). */
+export async function shareInvite(snap, title, btn) {
+  const url = inviteUrl(snap);
+  if (!url) return;
+  if (navigator.share) {
+    try { await navigator.share({ title, url }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }   // closed the share sheet
+  }
+  const was = btn ? btn.textContent : "";
+  let ok = true;
+  try { await navigator.clipboard.writeText(url); } catch (e) { ok = false; }
+  if (!ok) { globalThis.prompt && prompt("Invite link", url); return; }
+  if (btn) { btn.textContent = "Copied"; setTimeout(() => { btn.textContent = was; }, 1800); }
 }
 
 function tsMillis(t) { return t && t.toMillis ? t.toMillis() : 0; }

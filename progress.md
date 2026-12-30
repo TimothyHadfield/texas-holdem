@@ -2,7 +2,7 @@
 
 ## START HERE
 Read order: this file → `CLAUDE.md` → `docs/rules-check.md` → `docs/ideas.md` → `chat.md`.
-2026-12-30 (pwa 24): **profile kit 2.4.1**: the phone's Back closes My stats and Rules instead of leaving the site (`Profile.backStep` in `openRules`). Games between friends aren't wired here, so that part of the kit stays off.
+2026-12-30 (pwa 25): **profile kit 2.4.2**: the phone's Back closes My stats and Rules instead of leaving the site (`Profile.backStep` in `openRules`). Games between friends aren't wired here, so that part of the kit stays off.
 2026-12-14 (v1.7.0): **game log + challenge games** (profile kit 2.0, copied unchanged). `logSync()` in `js/play.js` runs on every `render()`; names and per-game numbers are `LOG`/`details` in `js/profile-holdem.js`. One game = a tournament or a cash session; leaving a cash table after 10 hands finishes it, before that it's a loss (as before). A challenge game has no Hint, Undo or win %. Test: `node tests/challenge-ui.mjs <url> <outDir>`. Online recording not checked on live Firebase.
 2026-12-01 (v1.6.4): **new Hard for no-limit / pot-limit Hold'em** (range reading, calibrated reads `js/reads.js`, push-or-fold tables `js/ranges.js`; `hardHoldem` in bots.js). Other game types and fixed limit keep the old Hard. Write-up + numbers: `docs/ai-strength.md`. Arena: `node tests/arena.js <hu|ring|sng> --a new:hard --b base:hard --deals N` (frozen old Hard = `tests/baseline-ai.js`); fairness test `tests/fair.test.js` (in npm test).
 2026-12-01 (v1.6.3): winning a tournament now opens the same end sheet as losing one (`showResults()`), also online after the last hand; test in `tests/quit.test.mjs` (failed on the old build). Online version NOT played in two browsers.

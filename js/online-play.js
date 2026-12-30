@@ -9,7 +9,7 @@
   "use strict";
   const { UI, HoldemOnline: HO } = root;
   const { esc, Sheet } = UI;
-  const MODULE_URL = new URL("online.js?v=a77165e1",document.currentScript ? document.currentScript.src : location.href).href;
+  const MODULE_URL = new URL("online.js?v=f6b7aa0c",document.currentScript ? document.currentScript.src : location.href).href;
   const RESUME_KEY = "online.holdem";
 
   let room = null;      // createOnline() result

@@ -9,13 +9,14 @@
   "use strict";
   const { UI, HoldemOnline: HO } = root;
   const { esc, Sheet } = UI;
-  const MODULE_URL = new URL("online.js?v=b68202f2",document.currentScript ? document.currentScript.src : location.href).href;
+  const MODULE_URL = new URL("online.js?v=e980ca45",document.currentScript ? document.currentScript.src : location.href).href;
   const RESUME_KEY = "online.holdem";
 
   let room = null;      // createOnline() result
   let snap = null;      // last snapshot
   let el = null;        // the play view container while the start/lobby screen shows
   let busy = false;
+  let joining = false;  // a friend's host has been asked for a seat and hasn't answered yet
   let joinCode = "";
 
   const has = (k) => { try { return !!localStorage.getItem(k); } catch (e) { return false; } };
@@ -124,10 +125,11 @@
     busy = true; renderStart(el);
     try {
       await ensure();
+      joining = true;
       const r = await room.joinRoom(code, nm);
-      if (!r.ok) UI.toast(r.message || "Couldn't join");
+      if (!r.ok && !r.left) UI.toast(r.message || "Couldn't join");   // left = cancelled while the host was still asked
     } catch (e) { UI.toast("Couldn't reach the server — check your connection"); }
-    busy = false;
+    busy = false; joining = false;
     if (!active() && el) renderStart(el);
   }
 
@@ -143,9 +145,11 @@
     const host = snap && snap.isHost;
     root.PlayTab.onlineResult();
     await (host && snap.status === "lobby" ? room.close() : room.leave());
-    snap = null;
+    snap = null; el = null;
     root.PlayTab.setOnline(null);
   }
+  /** Back while a join still waits for the host: it stops. */
+  function cancelJoin() { if (joining) leave(); }
 
   function confirmLeave() {
     if (root.PlayTab.challengeAtStake()) { root.Profile.confirmQuit("online").then((y) => { if (y) leave(); }); return; }
@@ -159,7 +163,7 @@
   function onClick(b) {
     if (b.dataset.ocreate !== undefined) { create(); return true; }
     if (b.dataset.ojoin !== undefined) { join(); return true; }
-    if (b.dataset.oback !== undefined) { el = null; root.PlayTab.setOnline(null); return true; }
+    if (b.dataset.oback !== undefined) { cancelJoin(); el = null; root.PlayTab.setOnline(null); return true; }
     if (b.dataset.oleave !== undefined) { leave(); return true; }
     if (b.dataset.ostart !== undefined) { room.start().then((r) => { if (!r.ok) UI.toast(r.message); }); return true; }
     if (b.dataset.oseat !== undefined) {
@@ -181,5 +185,5 @@
 
   UI.HELP.online = ["Play with friends", "One person creates a table and reads out the code; everyone else joins with it on their own phone. Seats nobody takes are played by computers. The creator's phone deals, so keep it open; if it drops out, another player takes over within about a minute. Free, no sign-up."];
 
-  root.OnlinePlay = { renderStart, renderLobby, onClick, onInput, act, leave, confirmLeave, resume, active, get snap() { return snap; } };
+  root.OnlinePlay = { renderStart, renderLobby, onClick, onInput, act, leave, cancelJoin, confirmLeave, resume, active, get snap() { return snap; } };
 })(this);

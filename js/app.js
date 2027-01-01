@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   const { UI } = root;
-  const VERSION = "1.7.5 (2026-12-30)";
+  const VERSION = "1.7.6 (2027-01-01)";
   const TITLES = { odds: "Odds", study: "Study", play: "Hold'em", home: "Home game", settings: "Settings" };
 
   // Measured strengths (tools/measure.js) — shown behind the "How strong?" ?
@@ -154,6 +154,7 @@
     if (root.COACH && root.COACH.rulesOpen()) { root.COACH.closeRules(); try { history.pushState({ tab: UI.Store.data.tab }, ""); } catch (er) { /* ignore */ } return; }
     if (root.Profile && root.Profile.isOpen()) { root.Profile.closePanel(); try { history.pushState({ tab: UI.Store.data.tab }, ""); } catch (er) { /* ignore */ } return; }
     UI.Sheet.close();
+    if (root.OnlinePlay) root.OnlinePlay.cancelJoin();
     const tab = e.state && e.state.tab;
     if (tab && TITLES[tab]) go(tab, true);
   });

@@ -70,3 +70,6 @@
 - **Built:** `hardHoldem` in bots.js (NL/PL Hold'em only): opponent ranges over 1326 combos re-weighted by calibrated reads (`js/reads.js`, `tools/calibrate.js`), equity vs ranges, heads-up push/fold tables (`js/ranges.js`, `tools/build-ranges.js`). Arena with duplicate deals + all-in luck removal (`tests/arena.js`, frozen old Hard `tests/baseline-ai.js`, sparring bots), fairness test `tests/fair.test.js`. Strength table + Hard rating (1530) re-measured.
 - **Verified:** vs old Hard HU NL +49 ±23, PL +55 ±23, 6 seats +18 ±11 bb/100, tournaments 62.7%; npm test green (fair seen failing with a cheating wrapper); WebKit 4 hands vs 5 Hard at 393/1440, 0 errors. Details `docs/ai-strength.md`.
 - **Open:** 65% tournament target not reached; next step = CFR blueprint + river re-solve (doc section 5).
+
+## 2027-01-01 — shared kits e980ca45 / 2.5.2 / 1.0.4 (kit rollout builder, pwa 31)
+- Kits copied; Back stops a join in progress, no message for a join that was left. Verified on the emulators in WebKit (join and leave with the host away, Back while joining, reload without internet, host reload after a friend's move; the first two fail on the old build) + every unit test.

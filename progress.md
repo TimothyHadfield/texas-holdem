@@ -1,6 +1,7 @@
 # Texas Hold'em — progress
 
 ## START HERE
+2027-01-01 (pwa 31, v1.7.6): **shared kits swapped: `online.js` e980ca45, profile 2.5.2, fx 1.0.4** (nobody waits after the host's page reloads right after a friend's move; leaving takes at most about 3 s). `js/online-play.js`: Back while the host hasn't answered stops the join (`cancelJoin()`), and a join that was left says nothing (`r.left`).
 Read order: this file → `CLAUDE.md` → `docs/rules-check.md` → `docs/ideas.md` → `chat.md`.
 2026-12-30 (pwa 26): **profile kit 2.4.2 + shared `online.js` a77165e1** (a winner who leaves a finished online game keeps their name): the phone's Back closes My stats and Rules instead of leaving the site (`Profile.backStep` in `openRules`). Games between friends aren't wired here, so that part of the kit stays off.
 2026-12-14 (v1.7.0): **game log + challenge games** (profile kit 2.0, copied unchanged). `logSync()` in `js/play.js` runs on every `render()`; names and per-game numbers are `LOG`/`details` in `js/profile-holdem.js`. One game = a tournament or a cash session; leaving a cash table after 10 hands finishes it, before that it's a loss (as before). A challenge game has no Hint, Undo or win %. Test: `node tests/challenge-ui.mjs <url> <outDir>`. Online recording not checked on live Firebase.
